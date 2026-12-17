@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#1d1b2e; --panel:#34304f; --panel-d:#242139; --panel-l:#4b4672; --ink:#f4f1de; --accent:#ffd166; }
+  :root { --bg:#a8e6ff; --panel:#fff3b0; --panel-d:#e3c766; --panel-l:#fffdf0; --ink:#2b2d42; --accent:#ff4f8b; }
   * { box-sizing: border-box; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
     font-family:'DotGothic16', 'Malgun Gothic', monospace; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
   body { display:flex; flex-direction:column; align-items:center; padding:16px 8px 32px; gap:12px;
-    background-image:radial-gradient(#2a2742 1px, transparent 1px); background-size:8px 8px; }
-  h1 { margin:0; font-size:26px; letter-spacing:2px; color:var(--accent); text-shadow:3px 3px 0 #000; }
+    background-image:radial-gradient(#7fcdf0 1px, transparent 1px); background-size:8px 8px; }
+  h1 { margin:0; font-size:26px; letter-spacing:2px; color:var(--accent); text-shadow:3px 3px 0 #fff; }
   .box { background:var(--panel); padding:10px; border:4px solid #000;
     box-shadow: inset 4px 4px 0 var(--panel-l), inset -4px -4px 0 var(--panel-d), 6px 6px 0 #000; }
   .levels { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
@@ -23,13 +23,13 @@
   button.px:active, button.px.on { box-shadow: inset 3px 3px 0 var(--panel-d), inset -3px -3px 0 var(--panel-l); }
   button.px.on { color:var(--accent); }
   .hud { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;
-    background:var(--panel-d); border:3px solid #000; padding:6px 8px; }
+    background:#2b2d42; border:3px solid #000; padding:6px 8px; }
   canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
   #face { cursor:pointer; }
   #board { touch-action:none; cursor:pointer; }
   .tools { display:flex; gap:8px; justify-content:center; margin-top:10px; align-items:center; }
   .hint { font-size:13px; opacity:.75; text-align:center; max-width:420px; line-height:1.6; }
-  #msg { min-height:20px; color:var(--accent); font-size:16px; text-align:center; }
+  #msg { min-height:20px; color:#d6336c; font-size:16px; text-align:center; }
   .scores { min-width:240px; }
   .scores h2 { margin:0 0 6px; font-size:16px; color:var(--accent); }
   .scores ol { margin:0; padding-left:26px; font-size:14px; line-height:1.7; }
@@ -37,7 +37,7 @@
   dialog { background:var(--panel); color:var(--ink); border:4px solid #000; font-family:inherit; padding:18px;
     box-shadow: inset 4px 4px 0 var(--panel-l), inset -4px -4px 0 var(--panel-d), 8px 8px 0 #000; }
   dialog::backdrop { background:rgba(0,0,0,.6); }
-  dialog input { font:inherit; padding:6px; background:#000; color:var(--accent); border:3px solid var(--panel-l); width:100%; margin:10px 0; }
+  dialog input { font:inherit; padding:6px; background:#fff; color:var(--ink); border:3px solid var(--panel-d); width:100%; margin:10px 0; }
   dialog .row { display:flex; gap:8px; justify-content:flex-end; }
 </style>
 </head>
@@ -116,7 +116,7 @@
     '9':[".###.","#...#","#...#",".####","....#","....#",".###."],
     '-':[".....",".....",".....","#####",".....",".....","....."],
   };
-  const NUM_COLOR = [null,'#4cc9f0','#52b788','#ff6b6b','#7b6cf6','#c77d4b','#2ec4b6','#f4f1de','#9a8c98'];
+  const NUM_COLOR = [null,'#1d6fe0','#2a9d4f','#e63946','#5a3fd6','#b5651d','#00919a','#2b2d42','#7a6c80'];
 
   function sprite(ctx, rows, x, y, px, pal) {
     for (let j = 0; j < rows.length; j++)
@@ -237,11 +237,11 @@
     const showOpen = c.open || (over && c.mine && !c.flag);
     if (!showOpen) {
       const down = pressed && pressed[0] === x && pressed[1] === y && !c.flag && state !== 'won' && state !== 'lost';
-      bctx.fillStyle = '#9aa5d1'; bctx.fillRect(px, py, T, T);
+      bctx.fillStyle = '#7ed6ff'; bctx.fillRect(px, py, T, T);
       if (!down) {
-        bctx.fillStyle = '#d7defa'; bctx.fillRect(px, py, T, 2); bctx.fillRect(px, py, 2, T);
-        bctx.fillStyle = '#5b6494'; bctx.fillRect(px, py+T-2, T, 2); bctx.fillRect(px+T-2, py, 2, T);
-      } else { bctx.fillStyle = '#5b6494'; bctx.fillRect(px, py, T, 1); bctx.fillRect(px, py, 1, T); }
+        bctx.fillStyle = '#e4f8ff'; bctx.fillRect(px, py, T, 2); bctx.fillRect(px, py, 2, T);
+        bctx.fillStyle = '#3a9bd1'; bctx.fillRect(px, py+T-2, T, 2); bctx.fillRect(px+T-2, py, 2, T);
+      } else { bctx.fillStyle = '#3a9bd1'; bctx.fillRect(px, py, T, 1); bctx.fillRect(px, py, 1, T); }
       if (c.flag) {
         sprite(bctx, FLAG, px+2, py+2, 1.5, PAL);
         if (over && !c.mine) { bctx.fillStyle = '#e63946'; for (let i = 0; i < 12; i++) { bctx.fillRect(px+2+i, py+2+i, 2, 2); bctx.fillRect(px+13-i, py+2+i, 2, 2); } }
@@ -249,8 +249,8 @@
       return;
     }
     const isBoom = boom && boom[0] === x && boom[1] === y;
-    bctx.fillStyle = isBoom ? '#e63946' : '#454170'; bctx.fillRect(px, py, T, T);
-    bctx.fillStyle = isBoom ? '#b51f2c' : '#37335a'; bctx.fillRect(px, py, T, 1); bctx.fillRect(px, py, 1, T);
+    bctx.fillStyle = isBoom ? '#ff6b6b' : '#fff7e0'; bctx.fillRect(px, py, T, T);
+    bctx.fillStyle = isBoom ? '#d93a3a' : '#e8d9a8'; bctx.fillRect(px, py, T, 1); bctx.fillRect(px, py, 1, T);
     if (c.mine) sprite(bctx, MINE, px+4, py+4, 1, PAL);
     else if (c.n) glyph(bctx, String(c.n), px+5, py+4, 1, NUM_COLOR[c.n]);
   }
