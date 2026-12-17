@@ -1,4 +1,4 @@
-# PIXEL MINES
+# ALIEN MINES
 
 2D 도트 스타일 지뢰찾기. 빌드 없는 정적 사이트(HTML + Canvas)입니다.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>픽셀 지뢰찾기</title>
+<title>ALIEN MINES</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
@@ -42,7 +42,7 @@
 </style>
 </head>
 <body>
-  <h1>PIXEL MINES</h1>
+  <h1>ALIEN MINES</h1>
 
   <div class="levels" id="levels">
     <button class="px" data-lv="easy">쉬움 9×9</button>
@@ -90,12 +90,12 @@
   const T = 16; // 타일 크기(논리 픽셀)
 
   // ---------- 픽셀 스프라이트 ----------
-  const PAL = { k:'#14121f', w:'#ffffff', r:'#e63946', y:'#ffd166', g:'#6fe36f', o:'#ff9f1c' };
+  const PAL = { k:'#14121f', w:'#ffffff', r:'#e63946', y:'#ffd166', g:'#6fe36f', o:'#ff9f1c', n:'#1fa84a' };
   const MINE = [
     "...kk...", ".k.kk.k.", "..kkkk..", "kkkwkkkk",
     "kkkkkkkk", "..kkkk..", ".k.kk.k.", "...kk..." ];
   const FLAG = [
-    "..krr...", "..krrrr.", "..krrr..", "..kr....",
+    "..knn...", "..knnnn.", "..knnn..", "..kn....",
     "..k.....", "..k.....", ".kkk....", "kkkkk..." ];
   const FACES = {
     smile: ["..gggggg..",".gggggggg.","gggggggggg","gkkkggkkkg","gkkkggkkkg","gggggggggg","gggggggggg","gggkkkkggg",".gggggggg.","...gggg..."],
@@ -161,7 +161,7 @@
     board.style.height = rows * T * scale + 'px';
     const hudW = cols * T * scale - 6 - 16;
     face.style.width = face.style.height = (scale >= 3 ? 40 : 32) + 'px';
-    [minesCv, timerCv].forEach(c => { c.width = 3*6*3 + 3; c.height = 7*3 + 6; c.style.width = c.width*Math.max(1, scale-1)+'px'; c.style.height = c.height*Math.max(1, scale-1)+'px'; });
+    [minesCv, timerCv].forEach(c => { c.width = 3*12 + 2; c.height = 7*2 + 6; c.style.width = c.width*Math.max(1, scale-1)+'px'; c.style.height = c.height*Math.max(1, scale-1)+'px'; });
   }
 
   const idx = (x, y) => y * cols + x;
@@ -239,8 +239,9 @@
     bctx.fillStyle = '#c8f7c5'; bctx.fillRect(px, py, T, T);
     if (!showOpen) {
       const down = pressed && pressed[0] === x && pressed[1] === y && !c.flag && state !== 'won' && state !== 'lost';
-      rr(px+1, py+1, T-2, T-2, 4, '#9fdc9b');
-      rr(px+1, py+1, T-2, down ? T-2 : T-4, 4, down ? '#e6f7e4' : '#ffffff');
+      rr(px+1, py+1, T-2, T-2, 4, '#5fbf63');
+      rr(px+1, py+1, T-2, down ? T-2 : T-5, 4, down ? '#eefaec' : '#ffffff');
+      if (!down) rr(px+2, py+2, T-4, 3, 2, '#eefaec');
       if (c.flag) {
         sprite(bctx, FLAG, px+2, py+2, 1.5, PAL);
         if (over && !c.mine) { bctx.fillStyle = '#e63946'; for (let i = 0; i < 12; i++) { bctx.fillRect(px+2+i, py+2+i, 2, 2); bctx.fillRect(px+13-i, py+2+i, 2, 2); } }
@@ -248,7 +249,8 @@
       return;
     }
     const isBoom = boom && boom[0] === x && boom[1] === y;
-    rr(px+1, py+1, T-2, T-2, 4, isBoom ? '#ff6b6b' : '#f1fbef');
+    if (isBoom) rr(px+1, py+1, T-2, T-2, 4, '#ff6b6b');
+    else { rr(px+1, py+1, T-2, T-2, 4, '#b9e3b5'); rr(px+2, py+2, T-3, T-3, 4, '#d9f2d5'); }
     if (c.mine) sprite(bctx, MINE, px+4, py+4, 1, PAL);
     else if (c.n) glyph(bctx, String(c.n), px+5, py+4, 1, NUM_COLOR[c.n]);
   }
@@ -258,7 +260,7 @@
     [[mctx, minesCv, Math.max(-99, total - flags)], [tctx, timerCv, seconds]].forEach(([ctx, cv, val]) => {
       ctx.fillStyle = '#14121f'; ctx.fillRect(0, 0, cv.width, cv.height);
       const s = (val < 0 ? '-' + String(-val).padStart(2, '0') : String(val).padStart(3, '0'));
-      for (let i = 0; i < 3; i++) glyph(ctx, s[i], 2 + i*18, 3, 3, '#ffffff');
+      for (let i = 0; i < 3; i++) glyph(ctx, s[i], 2 + i*12, 3, 2, '#ffffff');
     });
     const f = state === 'lost' ? 'dead' : state === 'won' ? 'cool' : (pressed ? 'ooh' : 'smile');
     fctx.clearRect(0, 0, 10, 10); sprite(fctx, FACES[f], 0, 0, 1, PAL);
