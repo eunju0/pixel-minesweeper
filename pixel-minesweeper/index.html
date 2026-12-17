@@ -29,6 +29,8 @@
   #board { border-radius:10px; touch-action:none; cursor:pointer; }
   .tools { display:flex; gap:8px; justify-content:center; margin-top:10px; align-items:center; }
   .hint { font-size:13px; opacity:.75; text-align:center; max-width:420px; line-height:1.6; }
+  #retry { background:#6fe36f; color:#14121f; font-size:16px; padding:8px 22px; box-shadow: inset 3px 3px 0 #b7f5b7, inset -3px -3px 0 #3fb83f; }
+  #retry[hidden] { display:none; }
   #msg { min-height:20px; color:#d6336c; font-size:16px; text-align:center; }
   .scores { min-width:240px; }
   .scores h2 { margin:0 0 6px; font-size:16px; color:var(--accent); }
@@ -63,6 +65,7 @@
   </div>
 
   <div id="msg"></div>
+  <button class="px" id="retry" hidden>다시하기</button>
   <div class="hint">클릭: 열기 · 우클릭/길게 누르기: 깃발 · 숫자 칸 클릭: 주변 자동 열기<br>첫 클릭은 항상 안전해요.</div>
 
   <div class="box scores" id="scores"></div>
@@ -148,7 +151,7 @@
     cells = Array.from({ length: cols * rows }, () => ({ mine:false, open:false, flag:false, n:0 }));
     state = 'ready'; flags = 0; opened = 0; seconds = 0; boom = null; pressed = null;
     clearInterval(timerId); timerId = null;
-    $('msg').textContent = '';
+    $('msg').textContent = ''; $('retry').hidden = true;
     board.width = cols * T; board.height = rows * T;
     fit(); draw(); renderScores();
     document.querySelectorAll('#levels button').forEach(b => b.classList.toggle('on', b.dataset.lv === lv));
@@ -222,11 +225,11 @@
   }
 
   function endTimer() { clearInterval(timerId); timerId = null; }
-  function lose() { state = 'lost'; endTimer(); $('msg').textContent = '💥 쾅! 다시 도전!'; }
+  function lose() { state = 'lost'; endTimer(); $('msg').textContent = '💥 쾅! 다시 도전!'; $('retry').hidden = false; }
   function win() {
     state = 'won'; endTimer();
     cells.forEach(c => { if (c.mine && !c.flag) { c.flag = true; flags++; } });
-    $('msg').textContent = `🎉 클리어! ${seconds}초`;
+    $('msg').textContent = `🎉 클리어! ${seconds}초`; $('retry').hidden = false;
     setTimeout(() => askName(), 400);
   }
 
@@ -307,6 +310,7 @@
   board.addEventListener('pointercancel', () => { clearTimeout(pressTimer); pressed = null; draw(); });
 
   face.addEventListener('click', newGame);
+  $('retry').addEventListener('click', newGame);
   $('flagMode').addEventListener('click', e => {
     flagMode = !flagMode; e.currentTarget.classList.toggle('on', flagMode);
     e.currentTarget.textContent = '🚩 깃발 모드: ' + (flagMode ? 'ON' : 'OFF');
