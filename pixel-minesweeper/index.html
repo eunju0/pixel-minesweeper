@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>픽셀 지뢰찾기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#1d1b2e; --panel:#34304f; --panel-d:#242139; --panel-l:#4b4672; --ink:#f4f1de; --accent:#ffd166; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
+    font-family:'DotGothic16', 'Malgun Gothic', monospace; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  body { display:flex; flex-direction:column; align-items:center; padding:16px 8px 32px; gap:12px;
+    background-image:radial-gradient(#2a2742 1px, transparent 1px); background-size:8px 8px; }
+  h1 { margin:0; font-size:26px; letter-spacing:2px; color:var(--accent); text-shadow:3px 3px 0 #000; }
+  .box { background:var(--panel); padding:10px; border:4px solid #000;
+    box-shadow: inset 4px 4px 0 var(--panel-l), inset -4px -4px 0 var(--panel-d), 6px 6px 0 #000; }
+  .levels { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  button.px { font:inherit; color:var(--ink); background:var(--panel); border:3px solid #000; padding:6px 12px; cursor:pointer;
+    box-shadow: inset 3px 3px 0 var(--panel-l), inset -3px -3px 0 var(--panel-d); }
+  button.px:active, button.px.on { box-shadow: inset 3px 3px 0 var(--panel-d), inset -3px -3px 0 var(--panel-l); }
+  button.px.on { color:var(--accent); }
+  .hud { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;
+    background:var(--panel-d); border:3px solid #000; padding:6px 8px; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  #face { cursor:pointer; }
+  #board { touch-action:none; cursor:pointer; }
+  .tools { display:flex; gap:8px; justify-content:center; margin-top:10px; align-items:center; }
+  .hint { font-size:13px; opacity:.75; text-align:center; max-width:420px; line-height:1.6; }
+  #msg { min-height:20px; color:var(--accent); font-size:16px; text-align:center; }
+  .scores { min-width:240px; }
+  .scores h2 { margin:0 0 6px; font-size:16px; color:var(--accent); }
+  .scores ol { margin:0; padding-left:26px; font-size:14px; line-height:1.7; }
+  .scores .empty { opacity:.6; font-size:13px; }
+  dialog { background:var(--panel); color:var(--ink); border:4px solid #000; font-family:inherit; padding:18px;
+    box-shadow: inset 4px 4px 0 var(--panel-l), inset -4px -4px 0 var(--panel-d), 8px 8px 0 #000; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog input { font:inherit; padding:6px; background:#000; color:var(--accent); border:3px solid var(--panel-l); width:100%; margin:10px 0; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; }
+</style>
+</head>
+<body>
+  <h1>PIXEL MINES</h1>
+
+  <div class="levels" id="levels">
+    <button class="px" data-lv="easy">쉬움 9×9</button>
+    <button class="px" data-lv="normal">보통 16×12</button>
+    <button class="px" data-lv="hard">어려움 24×14</button>
+  </div>
+
+  <div class="box" id="frame">
+    <div class="hud">
+      <canvas id="mines"></canvas>
+      <canvas id="face" width="10" height="10" title="새 게임"></canvas>
+      <canvas id="timer"></canvas>
+    </div>
+    <canvas id="board"></canvas>
+    <div class="tools">
+      <button class="px" id="flagMode">🚩 깃발 모드: OFF</button>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <div class="hint">클릭: 열기 · 우클릭/길게 누르기: 깃발 · 숫자 칸 클릭: 주변 자동 열기<br>첫 클릭은 항상 안전해요.</div>
+
+  <div class="box scores" id="scores"></div>
+
+  <dialog id="nameDlg">
+    <form method="dialog" id="nameForm">
+      <div id="winText"></div>
+      <input id="nameInput" maxlength="12" placeholder="이름 (최대 12자)" autocomplete="off">
+      <div class="row">
+        <button class="px" type="button" id="skipBtn">건너뛰기</button>
+        <button class="px" type="submit">기록하기</button>
+      </div>
+    </form>
+  </dialog>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  'use strict';
+  const LEVELS = {
+    easy:   { cols: 9,  rows: 9,  mines: 10, label: '쉬움' },
+    normal: { cols: 16, rows: 12, mines: 30, label: '보통' },
+    hard:   { cols: 24, rows: 14, mines: 65, label: '어려움' },
+  };
+  const T = 16; // 타일 크기(논리 픽셀)
+
+  // ---------- 픽셀 스프라이트 ----------
+  const PAL = { k:'#14121f', w:'#ffffff', r:'#e63946', y:'#ffd166', g:'#8d99ae', o:'#ff9f1c' };
+  const MINE = [
+    "...kk...", ".k.kk.k.", "..kkkk..", "kkkwkkkk",
+    "kkkkkkkk", "..kkkk..", ".k.kk.k.", "...kk..." ];
+  const FLAG = [
+    "..krr...", "..krrrr.", "..krrr..", "..kr....",
+    "..k.....", "..k.....", ".kkk....", "kkkkk..." ];
+  const FACES = {
+    smile: ["..yyyyyy..",".yyyyyyyy.","yykyyyykyy","yykyyyykyy","yyyyyyyyyy","ykyyyyyyky","yykyyyykyy","yyykkkkyyy",".yyyyyyyy.","..yyyyyy.."],
+    ooh:   ["..yyyyyy..",".yyyyyyyy.","yykyyyykyy","yykyyyykyy","yyyyyyyyyy","yyyykkyyyy","yyyykkyyyy","yyyyyyyyyy",".yyyyyyyy.","..yyyyyy.."],
+    dead:  ["..yyyyyy..",".yyyyyyyy.","ykykyykyky","yykyyyykyy","ykykyykyky","yyyyyyyyyy","yyykkkkyyy","yykyyyykyy",".yyyyyyyy.","..yyyyyy.."],
+    cool:  ["..yyyyyy..",".yyyyyyyy.","kkkkkkkkkk","ykkkyykkky","yykyyyykyy","yyyyyyyyyy","ykyyyyyyky","yykkkkkkyy",".yyyyyyyy.","..yyyyyy.."],
+  };
+  const FONT = { // 5x7
+    '0':[".###.","#...#","#..##","#.#.#","##..#","#...#",".###."],
+    '1':["..#..",".##..","..#..","..#..","..#..","..#..",".###."],
+    '2':[".###.","#...#","....#","...#.","..#..",".#...","#####"],
+    '3':[".###.","#...#","....#","..##.","....#","#...#",".###."],
+    '4':["...#.","..##.",".#.#.","#..#.","#####","...#.","...#."],
+    '5':["#####","#....","####.","....#","....#","#...#",".###."],
+    '6':[".###.","#....","#....","####.","#...#","#...#",".###."],
+    '7':["#####","....#","...#.","..#..",".#...",".#...",".#..."],
+    '8':[".###.","#...#","#...#",".###.","#...#","#...#",".###."],
+    '9':[".###.","#...#","#...#",".####","....#","....#",".###."],
+    '-':[".....",".....",".....","#####",".....",".....","....."],
+  };
+  const NUM_COLOR = [null,'#4cc9f0','#52b788','#ff6b6b','#7b6cf6','#c77d4b','#2ec4b6','#f4f1de','#9a8c98'];
+
+  function sprite(ctx, rows, x, y, px, pal) {
+    for (let j = 0; j < rows.length; j++)
+      for (let i = 0; i < rows[j].length; i++) {
+        const c = rows[j][i]; if (c === '.') continue;
+        ctx.fillStyle = pal[c]; ctx.fillRect(x + i*px, y + j*px, px, px);
+      }
+  }
+  function glyph(ctx, ch, x, y, px, color) {
+    const g = FONT[ch]; if (!g) return;
+    ctx.fillStyle = color;
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j][i] === '#') ctx.fillRect(x+i*px, y+j*px, px, px);
+  }
+
+  // ---------- 상태 ----------
+  const $ = id => document.getElementById(id);
+  const board = $('board'), bctx = board.getContext('2d');
+  const face = $('face'), fctx = face.getContext('2d');
+  const minesCv = $('mines'), mctx = minesCv.getContext('2d');
+  const timerCv = $('timer'), tctx = timerCv.getContext('2d');
+
+  let lv = localStorage.getItem('px-mines-lv') || 'easy';
+  if (!LEVELS[lv]) lv = 'easy';
+  let cols, rows, total, cells, state, flags, opened, seconds, timerId, flagMode = false, pressed = null, boom = null, scale = 3;
+  // state: 'ready' | 'play' | 'won' | 'lost'
+
+  function newGame() {
+    ({ cols, rows, mines: total } = LEVELS[lv]);
+    cells = Array.from({ length: cols * rows }, () => ({ mine:false, open:false, flag:false, n:0 }));
+    state = 'ready'; flags = 0; opened = 0; seconds = 0; boom = null; pressed = null;
+    clearInterval(timerId); timerId = null;
+    $('msg').textContent = '';
+    board.width = cols * T; board.height = rows * T;
+    fit(); draw(); renderScores();
+    document.querySelectorAll('#levels button').forEach(b => b.classList.toggle('on', b.dataset.lv === lv));
+  }
+
+  function fit() {
+    const avail = Math.min(window.innerWidth - 56, 760);
+    scale = Math.max(1, Math.min(4, Math.floor(avail / (cols * T))));
+    board.style.width = cols * T * scale + 'px';
+    board.style.height = rows * T * scale + 'px';
+    const hudW = cols * T * scale - 6 - 16;
+    face.style.width = face.style.height = (scale >= 3 ? 40 : 32) + 'px';
+    [minesCv, timerCv].forEach(c => { c.width = 3*6*3 + 3; c.height = 7*3 + 6; c.style.width = c.width*Math.max(1, scale-1)+'px'; c.style.height = c.height*Math.max(1, scale-1)+'px'; });
+  }
+
+  const idx = (x, y) => y * cols + x;
+  const inb = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+  function nbrs(x, y) {
+    const out = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if ((dx || dy) && inb(x+dx, y+dy)) out.push([x+dx, y+dy]);
+    return out;
+  }
+
+  function plant(sx, sy) {
+    const safe = new Set([idx(sx, sy), ...nbrs(sx, sy).map(([x, y]) => idx(x, y))]);
+    const pool = [];
+    for (let i = 0; i < cells.length; i++) if (!safe.has(i)) pool.push(i);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.random() * (i+1) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    pool.slice(0, total).forEach(i => cells[i].mine = true);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++)
+      cells[idx(x, y)].n = nbrs(x, y).filter(([a, b]) => cells[idx(a, b)].mine).length;
+  }
+
+  function startTimer() {
+    timerId = setInterval(() => { seconds = Math.min(999, seconds + 1); drawHud(); }, 1000);
+  }
+
+  function reveal(x, y) {
+    const stack = [[x, y]];
+    while (stack.length) {
+      const [cx, cy] = stack.pop(); const c = cells[idx(cx, cy)];
+      if (c.open || c.flag) continue;
+      c.open = true; opened++;
+      if (c.mine) { boom = [cx, cy]; return false; }
+      if (c.n === 0) nbrs(cx, cy).forEach(p => stack.push(p));
+    }
+    return true;
+  }
+
+  function openAt(x, y) {
+    if (state === 'won' || state === 'lost') return;
+    const c = cells[idx(x, y)];
+    if (c.flag) return;
+    if (state === 'ready') { plant(x, y); state = 'play'; startTimer(); }
+    if (c.open) { // 코드(chord)
+      if (c.n === 0) return;
+      const ns = nbrs(x, y);
+      if (ns.filter(([a, b]) => cells[idx(a, b)].flag).length !== c.n) return;
+      let ok = true;
+      ns.forEach(([a, b]) => { if (ok && !cells[idx(a, b)].open && !cells[idx(a, b)].flag) ok = reveal(a, b); });
+      if (!ok) return lose();
+    } else if (!reveal(x, y)) return lose();
+    if (opened === cols * rows - total) win();
+  }
+
+  function flagAt(x, y) {
+    if (state === 'won' || state === 'lost') return;
+    const c = cells[idx(x, y)]; if (c.open) return;
+    c.flag = !c.flag; flags += c.flag ? 1 : -1;
+  }
+
+  function endTimer() { clearInterval(timerId); timerId = null; }
+  function lose() { state = 'lost'; endTimer(); $('msg').textContent = '💥 쾅! 다시 도전!'; }
+  function win() {
+    state = 'won'; endTimer();
+    cells.forEach(c => { if (c.mine && !c.flag) { c.flag = true; flags++; } });
+    $('msg').textContent = `🎉 클리어! ${seconds}초`;
+    setTimeout(() => askName(), 400);
+  }
+
+  // ---------- 그리기 ----------
+  function drawTile(x, y) {
+    const c = cells[idx(x, y)], px = x * T, py = y * T;
+    const over = state === 'lost';
+    const showOpen = c.open || (over && c.mine && !c.flag);
+    if (!showOpen) {
+      const down = pressed && pressed[0] === x && pressed[1] === y && !c.flag && state !== 'won' && state !== 'lost';
+      bctx.fillStyle = '#9aa5d1'; bctx.fillRect(px, py, T, T);
+      if (!down) {
+        bctx.fillStyle = '#d7defa'; bctx.fillRect(px, py, T, 2); bctx.fillRect(px, py, 2, T);
+        bctx.fillStyle = '#5b6494'; bctx.fillRect(px, py+T-2, T, 2); bctx.fillRect(px+T-2, py, 2, T);
+      } else { bctx.fillStyle = '#5b6494'; bctx.fillRect(px, py, T, 1); bctx.fillRect(px, py, 1, T); }
+      if (c.flag) {
+        sprite(bctx, FLAG, px+2, py+2, 1.5, PAL);
+        if (over && !c.mine) { bctx.fillStyle = '#e63946'; for (let i = 0; i < 12; i++) { bctx.fillRect(px+2+i, py+2+i, 2, 2); bctx.fillRect(px+13-i, py+2+i, 2, 2); } }
+      }
+      return;
+    }
+    const isBoom = boom && boom[0] === x && boom[1] === y;
+    bctx.fillStyle = isBoom ? '#e63946' : '#454170'; bctx.fillRect(px, py, T, T);
+    bctx.fillStyle = isBoom ? '#b51f2c' : '#37335a'; bctx.fillRect(px, py, T, 1); bctx.fillRect(px, py, 1, T);
+    if (c.mine) sprite(bctx, MINE, px+4, py+4, 1, PAL);
+    else if (c.n) glyph(bctx, String(c.n), px+5, py+4, 1, NUM_COLOR[c.n]);
+  }
+
+  function drawHud() {
+    // 지뢰 카운터 / 타이머 (3자리 LED)
+    [[mctx, minesCv, Math.max(-99, total - flags)], [tctx, timerCv, seconds]].forEach(([ctx, cv, val]) => {
+      ctx.fillStyle = '#14121f'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const s = (val < 0 ? '-' + String(-val).padStart(2, '0') : String(val).padStart(3, '0'));
+      for (let i = 0; i < 3; i++) glyph(ctx, s[i], 2 + i*18, 3, 3, '#ff4d4d');
+    });
+    const f = state === 'lost' ? 'dead' : state === 'won' ? 'cool' : (pressed ? 'ooh' : 'smile');
+    fctx.clearRect(0, 0, 10, 10); sprite(fctx, FACES[f], 0, 0, 1, PAL);
+  }
+
+  function draw() {
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawTile(x, y);
+    drawHud();
+  }
+
+  // ---------- 입력 ----------
+  function cellFromEvent(e) {
+    const r = board.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) / r.width * cols);
+    const y = Math.floor((e.clientY - r.top) / r.height * rows);
+    return inb(x, y) ? [x, y] : null;
+  }
+  let pressTimer = null, longFired = false, downBtn = 0;
+
+  board.addEventListener('contextmenu', e => e.preventDefault());
+  board.addEventListener('pointerdown', e => {
+    const p = cellFromEvent(e); if (!p) return;
+    board.setPointerCapture(e.pointerId);
+    downBtn = e.button; longFired = false; pressed = p;
+    if (e.pointerType !== 'mouse') {
+      pressTimer = setTimeout(() => { longFired = true; pressed = null; flagAt(...p); draw(); navigator.vibrate && navigator.vibrate(20); }, 420);
+    }
+    draw();
+  });
+  board.addEventListener('pointermove', e => {
+    if (!pressed) return;
+    const p = cellFromEvent(e);
+    if (p && (p[0] !== pressed[0] || p[1] !== pressed[1])) { clearTimeout(pressTimer); pressed = p; draw(); }
+  });
+  board.addEventListener('pointerup', e => {
+    clearTimeout(pressTimer);
+    const p = cellFromEvent(e); const had = pressed; pressed = null;
+    if (!had || longFired || !p) return draw();
+    if (downBtn === 2 || (e.pointerType === 'mouse' && e.button === 2)) flagAt(...p);
+    else if (flagMode) flagAt(...p);
+    else openAt(...p);
+    draw();
+  });
+  board.addEventListener('pointercancel', () => { clearTimeout(pressTimer); pressed = null; draw(); });
+
+  face.addEventListener('click', newGame);
+  $('flagMode').addEventListener('click', e => {
+    flagMode = !flagMode; e.currentTarget.classList.toggle('on', flagMode);
+    e.currentTarget.textContent = '🚩 깃발 모드: ' + (flagMode ? 'ON' : 'OFF');
+  });
+  $('levels').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    lv = b.dataset.lv; localStorage.setItem('px-mines-lv', lv); newGame();
+  });
+  window.addEventListener('resize', () => { fit(); draw(); });
+  window.addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') newGame(); });
+
+  // ---------- 리더보드 (Supabase 선택, 없으면 localStorage) ----------
+  const CFG = window.MINES_CONFIG || {};
+  const remote = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
+  const sbHeaders = { apikey: CFG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + CFG.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
+  const esc = s => s.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+  async function loadScores(level) {
+    if (remote) {
+      const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/scores?difficulty=eq.${level}&select=name,seconds&order=seconds.asc,created_at.asc&limit=10`, { headers: sbHeaders });
+      if (!r.ok) throw new Error('load failed');
+      return r.json();
+    }
+    return JSON.parse(localStorage.getItem('px-mines-scores-' + level) || '[]');
+  }
+  async function saveScore(level, name, secs) {
+    if (remote) {
+      const r = await fetch(`${CFG.SUPABASE_URL}/rest/v1/scores`, { method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' }, body: JSON.stringify({ name, difficulty: level, seconds: secs }) });
+      if (!r.ok) throw new Error('save failed');
+      return;
+    }
+    const list = JSON.parse(localStorage.getItem('px-mines-scores-' + level) || '[]');
+    list.push({ name, seconds: secs }); list.sort((a, b) => a.seconds - b.seconds);
+    localStorage.setItem('px-mines-scores-' + level, JSON.stringify(list.slice(0, 10)));
+  }
+  async function renderScores() {
+    const el = $('scores'); const level = lv;
+    el.innerHTML = `<h2>🏆 ${LEVELS[level].label} TOP 10 ${remote ? '(온라인)' : '(내 기기)'}</h2><div class="empty">불러오는 중…</div>`;
+    try {
+      const list = await loadScores(level);
+      if (level !== lv) return;
+      el.innerHTML = `<h2>🏆 ${LEVELS[level].label} TOP 10 ${remote ? '(온라인)' : '(내 기기)'}</h2>` +
+        (list.length ? '<ol>' + list.map(s => `<li>${esc(s.name)} — ${s.seconds}초</li>`).join('') + '</ol>' : '<div class="empty">아직 기록이 없어요. 첫 기록을 남겨보세요!</div>');
+    } catch { el.innerHTML = `<h2>🏆 TOP 10</h2><div class="empty">기록을 불러오지 못했어요.</div>`; }
+  }
+
+  const dlg = $('nameDlg');
+  function askName() {
+    $('winText').textContent = `${LEVELS[lv].label} 난이도 ${seconds}초 클리어!`;
+    $('nameInput').value = localStorage.getItem('px-mines-name') || '';
+    dlg.showModal(); $('nameInput').focus();
+  }
+  $('skipBtn').addEventListener('click', () => dlg.close());
+  $('nameForm').addEventListener('submit', async () => {
+    const name = $('nameInput').value.trim().slice(0, 12) || 'NONAME';
+    localStorage.setItem('px-mines-name', name);
+    try { await saveScore(lv, name, Math.max(1, seconds)); } catch { $('msg').textContent = '기록 저장에 실패했어요.'; }
+    renderScores();
+  });
+
+  newGame();
+})();
+</script>
+</body>
+</html>
